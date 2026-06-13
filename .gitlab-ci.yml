@@ -1,0 +1,11 @@
+stages:
+  - test
+
+test:
+  image: python:3.11-slim
+  stage: test
+  before_script:
+    - pip install -r requirements.txt -r requirements-dev.txt
+  script:
+    - python -m compileall app tests
+    - pytest -q

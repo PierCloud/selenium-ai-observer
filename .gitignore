@@ -1,0 +1,9 @@
+.env
+__pycache__/
+.pytest_cache/
+.venv/
+dist/
+build/
+runs/
+.docker-tmp/
+*.pyc

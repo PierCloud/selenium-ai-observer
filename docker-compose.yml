@@ -1,0 +1,21 @@
+services:
+  selenium-ai-observer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: selenium-ai-observer:local
+    container_name: selenium-ai-observer
+    env_file:
+      - .env.example
+    environment:
+      AI_OBSERVER_PORT: ${AI_OBSERVER_PORT:-8015}
+      AI_OBSERVER_HEADLESS: ${AI_OBSERVER_HEADLESS:-true}
+      AI_OBSERVER_ALLOWED_DOMAINS: ${AI_OBSERVER_ALLOWED_DOMAINS:-*}
+    ports:
+      - "${AI_OBSERVER_PORT:-8015}:8015"
+    volumes:
+      - ./runs:/app/runs
+    shm_size: "2gb"
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

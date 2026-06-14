@@ -13,7 +13,7 @@ def test_health_returns_service_status(monkeypatch, tmp_path):
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["app"] == "selenium-ai-observer"
+    assert payload["app"] == "qa-ai-sidecar"
     assert payload["llm_provider"] == "deterministic"
     assert payload["runs_dir"] == str(tmp_path)
 
@@ -108,7 +108,7 @@ def test_exploratory_run_dry_run_builds_task(monkeypatch):
     client = TestClient(create_app())
 
     response = client.post(
-        "/exploratory/run",
+        "/ragger/exploratory/run",
         json={
             "case_id": "RAG-001",
             "title": "Checkout smoke",

@@ -1,10 +1,12 @@
+name: qa-ai-sidecar
+
 services:
-  selenium-ai-observer:
+  qa-ai-sidecar:
     build:
       context: .
       dockerfile: Dockerfile
-    image: selenium-ai-observer:local
-    container_name: selenium-ai-observer
+    image: qa-ai-sidecar:local
+    container_name: qa-ai-sidecar
     env_file:
       - .env.example
     environment:
@@ -26,7 +28,7 @@ services:
 
   ollama:
     image: ollama/ollama:latest
-    container_name: selenium-ai-observer-ollama
+    container_name: qa-ai-sidecar-ollama
     profiles:
       - local-llm
     ports:

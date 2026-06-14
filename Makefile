@@ -14,7 +14,7 @@ compose-config:
 	docker compose config
 
 build:
-	docker build -t selenium-ai-observer:local .
+	docker build -t qa-ai-sidecar:local .
 
 run:
 	docker compose up --build

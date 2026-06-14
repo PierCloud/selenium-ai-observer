@@ -1,6 +1,9 @@
-# selenium-ai-observer
+# qa-ai-sidecar
 
-Servizio Docker per osservazione, diagnosi ed exploratory testing agentico accanto a framework Selenium.
+Servizio Docker per due funzionalita' QA:
+
+1. osservazione e diagnosi dei test E2E;
+2. exploratory testing agentico da casi naturali prodotti da Ragger.
 
 Il framework di test resta proprietario dell'esecuzione Selenium. Questo servizio riceve contesto via HTTP, salva artifact, produce diagnosi e puo' usare `browser-use` per task agentici controllati.
 
@@ -32,7 +35,10 @@ POST /observe/test-event
 POST /observe/diagnose
 POST /observe/diagnose-ai
 POST /exploratory/run
+POST /ragger/exploratory/run
 ```
+
+`/ragger/exploratory/run` e' l'endpoint pensato per Ragger. `/exploratory/run` resta alias generico.
 
 ## Architettura
 
@@ -41,7 +47,7 @@ Ragger / Framework Selenium
         |
         | HTTP
         v
-selenium-ai-observer
+qa-ai-sidecar
         |
         +-- app.api
         +-- app.storage
@@ -153,7 +159,7 @@ Per usare un LLM locale per diagnosi testuale:
 
 ```bash
 docker compose --profile local-llm up -d ollama
-docker exec -it selenium-ai-observer-ollama ollama pull qwen2.5:7b
+docker exec -it qa-ai-sidecar-ollama ollama pull qwen2.5:7b
 ```
 
 Configura `.env`:
@@ -192,10 +198,16 @@ Nota: l'endpoint attuale passa al LLM solo segnali testuali e indica se lo scree
 
 ## Exploratory testing da Ragger
 
-Ragger puo' inviare un caso naturale:
+Ragger invia un caso naturale a:
+
+```text
+POST /ragger/exploratory/run
+```
+
+Esempio dry-run:
 
 ```bash
-curl -X POST http://localhost:8015/exploratory/run \
+curl -X POST http://localhost:8015/ragger/exploratory/run \
   -H "Content-Type: application/json" \
   -d '{
     "case_id": "RAG-001",
@@ -217,8 +229,8 @@ Flusso consigliato:
 ```text
 Ragger
   -> estrae casi naturali
-  -> chiama /exploratory/run in dry-run per preview
-  -> chiama /exploratory/run reale in ambiente controllato
+  -> chiama /ragger/exploratory/run in dry-run per preview
+  -> chiama /ragger/exploratory/run reale in ambiente controllato
   -> salva risultato come evidence
   -> un processo separato genera bozze di test Java
 ```

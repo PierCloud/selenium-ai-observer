@@ -29,7 +29,7 @@ class ObserverSettings:
 
 def load_settings() -> ObserverSettings:
     return ObserverSettings(
-        app_name="selenium-ai-observer",
+        app_name="qa-ai-sidecar",
         app_version="0.2.0",
         runs_dir=Path(os.getenv("AI_OBSERVER_RUNS_DIR", "runs")),
         default_model=os.getenv("AI_OBSERVER_MODEL", "browser-use/bu-30b-a3b-preview"),

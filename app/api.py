@@ -64,12 +64,19 @@ def create_app() -> FastAPI:
     def diagnose_observation_with_llm(request: DiagnosticRequest) -> DiagnosticResponse:
         return llm_diagnostics.diagnose(request.observation)
 
-    @app.post("/exploratory/run", response_model=AgentRunResponse)
-    async def run_exploratory_case(request: ExploratoryRunRequest) -> AgentRunResponse:
+    async def execute_exploratory_case(request: ExploratoryRunRequest) -> AgentRunResponse:
         agent_request = exploratory_builder.build_agent_request(request)
         try:
             return await browser_agent.run(agent_request)
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Exploratory execution failed: {exc}") from exc
+
+    @app.post("/exploratory/run", response_model=AgentRunResponse)
+    async def run_exploratory_case(request: ExploratoryRunRequest) -> AgentRunResponse:
+        return await execute_exploratory_case(request)
+
+    @app.post("/ragger/exploratory/run", response_model=AgentRunResponse)
+    async def run_ragger_exploratory_case(request: ExploratoryRunRequest) -> AgentRunResponse:
+        return await execute_exploratory_case(request)
 
     return app

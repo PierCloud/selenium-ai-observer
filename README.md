@@ -1,30 +1,19 @@
 # qa-ai-sidecar
 
-Servizio Docker per due funzionalita' QA:
+Servizio HTTP containerizzato per supporto QA su test E2E.
 
-1. osservazione e diagnosi dei test E2E;
-2. exploratory testing agentico da casi naturali prodotti da Ragger.
+Funzionalita':
 
-Il framework di test resta proprietario dell'esecuzione Selenium. Questo servizio riceve contesto via HTTP, salva artifact, produce diagnosi e puo' usare `browser-use` per task agentici controllati.
-
-## Responsabilita'
-
-Fa:
-
-- ricezione eventi test;
-- salvataggio artifact JSON;
-- diagnosi deterministica senza LLM;
-- diagnosi AI locale via Ollama;
-- esecuzione browser-use come adapter separato;
+- acquisizione eventi test;
+- persistenza artifact JSON;
+- diagnosi deterministica;
+- diagnosi tramite LLM locale;
+- esecuzione agentica browser tramite browser-use;
 - exploratory testing da casi naturali prodotti da Ragger.
 
-Non fa:
+## Boundaries
 
-- non contiene Selenium;
-- non contiene TestNG/JUnit;
-- non contiene Page Object;
-- non decide il pass/fail della pipeline principale;
-- non modifica automaticamente test o locator.
+Il servizio non include dipendenze Selenium, TestNG, JUnit o Page Object. I framework di test inviano dati via HTTP e mantengono la responsabilita' di esecuzione, asserzioni e risultato finale della pipeline.
 
 ## Endpoint
 
@@ -38,49 +27,26 @@ POST /exploratory/run
 POST /ragger/exploratory/run
 ```
 
-`/ragger/exploratory/run` e' l'endpoint pensato per Ragger. `/exploratory/run` resta alias generico.
-
-## Architettura
+## Moduli
 
 ```text
-Ragger / Framework Selenium
-        |
-        | HTTP
-        v
-qa-ai-sidecar
-        |
-        +-- app.api
-        +-- app.storage
-        +-- app.diagnostics
-        +-- app.llm
-        +-- app.browser_agent
-        +-- app.exploratory
+app.api
+app.storage
+app.diagnostics
+app.llm
+app.browser_agent
+app.exploratory
 ```
 
-La parte browser-use e' isolata in `browser_agent`. La parte Ollama e' isolata in `llm`.
-
-## Avvio rapido
+## Avvio
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Health check:
-
 ```bash
 curl http://localhost:8015/health
-```
-
-Dry-run senza chiavi:
-
-```bash
-curl -X POST http://localhost:8015/agent/run \
-  -H "Content-Type: application/json" \
-  -d '{
-    "task": "Open the checkout page and explain what is visible",
-    "dry_run": true
-  }'
 ```
 
 ## Configurazione
@@ -98,15 +64,24 @@ OLLAMA_MODEL=qwen2.5:7b
 APP_BASE_URL=
 ```
 
-Provider agentico:
+Provider per `/agent/run`:
 
-- se `BROWSER_USE_API_KEY` e' presente, `/agent/run` usa `ChatBrowserUse`;
-- se non e' presente ma esiste `OPENAI_API_KEY`, `/agent/run` usa `ChatOpenAI`;
-- se nessuna chiave e' presente, usare `dry_run=true`.
+- `BROWSER_USE_API_KEY`: usa `ChatBrowserUse`;
+- `OPENAI_API_KEY`: usa `ChatOpenAI`;
+- nessuna chiave: usare `dry_run=true`.
 
-## Osservazione da framework test
+## Agent dry-run
 
-Il framework Java puo' inviare snapshot del test:
+```bash
+curl -X POST http://localhost:8015/agent/run \
+  -H "Content-Type: application/json" \
+  -d '{
+    "task": "Open the checkout page and report visible state",
+    "dry_run": true
+  }'
+```
+
+## Eventi test
 
 ```bash
 curl -X POST http://localhost:8015/observe/test-event \
@@ -122,15 +97,13 @@ curl -X POST http://localhost:8015/observe/test-event \
   }'
 ```
 
-Gli eventi vengono salvati in:
+Artifact:
 
 ```text
 runs/
 ```
 
 ## Diagnosi deterministica
-
-Funziona senza LLM. Usa regole su exception, console log, network error e metadati:
 
 ```bash
 curl -X POST http://localhost:8015/observe/diagnose \
@@ -145,24 +118,24 @@ curl -X POST http://localhost:8015/observe/diagnose \
   }'
 ```
 
-Esempi di classificazione:
+Regole incluse:
 
-- `NoSuchElementException`: possibile locator o elemento non presente;
-- `StaleElementReferenceException`: DOM aggiornato dopo il lookup;
-- `timeout`: wait/loading/backend lento;
-- `network_errors`: errore API, backend o test data;
-- `AssertionError`: assert funzionale fallita.
+- `NoSuchElementException`: elemento non trovato;
+- `StaleElementReferenceException`: riferimento DOM non piu' valido;
+- `timeout`: attesa o stato asincrono;
+- `network_errors`: errore API/backend/test data;
+- `AssertionError`: asserzione funzionale fallita.
 
-## Ollama locale
+## Diagnosi con Ollama
 
-Per usare un LLM locale per diagnosi testuale:
+Avvio servizio Ollama:
 
 ```bash
 docker compose --profile local-llm up -d ollama
 docker exec -it qa-ai-sidecar-ollama ollama pull qwen2.5:7b
 ```
 
-Configura `.env`:
+Configurazione:
 
 ```text
 AI_OBSERVER_LLM_PROVIDER=ollama
@@ -170,13 +143,13 @@ OLLAMA_BASE_URL=http://ollama:11434
 OLLAMA_MODEL=qwen2.5:7b
 ```
 
-Avvia:
+Avvio completo:
 
 ```bash
 docker compose --profile local-llm up --build
 ```
 
-Endpoint:
+Richiesta:
 
 ```bash
 curl -X POST http://localhost:8015/observe/diagnose-ai \
@@ -192,19 +165,17 @@ curl -X POST http://localhost:8015/observe/diagnose-ai \
   }'
 ```
 
-Se Ollama non risponde, il servizio torna alla diagnosi deterministica e marca il provider come `deterministic-fallback`.
-
-Nota: l'endpoint attuale passa al LLM solo segnali testuali e indica se lo screenshot e' presente. Per analisi vision locale serve un adapter dedicato con modello vision compatibile.
+Se Ollama non risponde, la risposta usa il provider `deterministic-fallback`.
 
 ## Exploratory testing da Ragger
 
-Ragger invia un caso naturale a:
+Endpoint dedicato:
 
 ```text
 POST /ragger/exploratory/run
 ```
 
-Esempio dry-run:
+Richiesta dry-run:
 
 ```bash
 curl -X POST http://localhost:8015/ragger/exploratory/run \
@@ -222,28 +193,17 @@ curl -X POST http://localhost:8015/ragger/exploratory/run \
   }'
 ```
 
-Quando `dry_run=false`, il servizio costruisce un task controllato e lo passa a browser-use.
+Con `dry_run=false`, il servizio costruisce il task operativo e lo inoltra a browser-use.
 
-Flusso consigliato:
+## Vincoli operativi
 
-```text
-Ragger
-  -> estrae casi naturali
-  -> chiama /ragger/exploratory/run in dry-run per preview
-  -> chiama /ragger/exploratory/run reale in ambiente controllato
-  -> salva risultato come evidence
-  -> un processo separato genera bozze di test Java
-```
-
-Regole consigliate:
-
-- usare ambienti disposable;
+- usare ambienti di test isolati;
 - limitare `allowed_domains`;
-- usare credenziali di test;
-- vietare azioni distruttive nel prompt;
-- trattare il risultato come exploratory evidence, non come gate deterministico di release.
+- usare credenziali non produttive;
+- escludere azioni distruttive dai casi naturali;
+- trattare l'output exploratory come evidenza, non come unico gate di release.
 
-## Validazione locale
+## Validazione
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
@@ -254,11 +214,4 @@ docker compose config
 
 ## CI
 
-La repo contiene:
-
-- GitHub Actions;
-- GitLab CI;
-- test Python;
-- validazione `docker compose config`.
-
-In Jenkins conviene eseguire questo servizio come container separato e farlo chiamare dai test Java via HTTP.
+La repo contiene pipeline GitHub Actions e GitLab CI con compilazione Python, test e validazione Docker Compose.

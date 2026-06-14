@@ -11,6 +11,10 @@ services:
       AI_OBSERVER_PORT: ${AI_OBSERVER_PORT:-8015}
       AI_OBSERVER_HEADLESS: ${AI_OBSERVER_HEADLESS:-true}
       AI_OBSERVER_ALLOWED_DOMAINS: ${AI_OBSERVER_ALLOWED_DOMAINS:-*}
+      AI_OBSERVER_LLM_PROVIDER: ${AI_OBSERVER_LLM_PROVIDER:-deterministic}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      APP_BASE_URL: ${APP_BASE_URL:-}
     ports:
       - "${AI_OBSERVER_PORT:-8015}:8015"
     volumes:
@@ -19,3 +23,17 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: selenium-ai-observer-ollama
+    profiles:
+      - local-llm
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama:

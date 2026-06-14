@@ -8,6 +8,8 @@ class HealthResponse(BaseModel):
     app: str
     version: str
     agent_ready: bool
+    llm_provider: str
+    local_llm_ready: bool
     runs_dir: str
 
 
@@ -56,3 +58,17 @@ class DiagnosticResponse(BaseModel):
     probable_causes: list[str]
     recommended_actions: list[str]
     severity: str
+    provider: str = "deterministic"
+
+
+class ExploratoryRunRequest(BaseModel):
+    case_id: str | None = None
+    title: str | None = None
+    natural_language_test: str = Field(min_length=1)
+    base_url: str | None = None
+    credentials_hint: str | None = None
+    acceptance_criteria: list[str] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    dry_run: bool = True
+    max_steps: int = Field(default=25, ge=1, le=100)
+    allowed_domains: list[str] | None = None

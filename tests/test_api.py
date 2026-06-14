@@ -14,6 +14,7 @@ def test_health_returns_service_status(monkeypatch, tmp_path):
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["app"] == "selenium-ai-observer"
+    assert payload["llm_provider"] == "deterministic"
     assert payload["runs_dir"] == str(tmp_path)
 
 
@@ -79,3 +80,45 @@ def test_diagnose_detects_network_and_assertion_failure():
     assert payload["severity"] == "high"
     assert any("Network errors" in item for item in payload["probable_causes"])
     assert any("functional assertion" in item for item in payload["probable_causes"])
+
+
+def test_diagnose_ai_falls_back_when_ollama_is_unavailable(monkeypatch):
+    monkeypatch.setenv("AI_OBSERVER_LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:9")
+    client = TestClient(create_app())
+
+    response = client.post(
+        "/observe/diagnose-ai",
+        json={
+            "observation": {
+                "test_name": "LoginTest",
+                "exception": "NoSuchElementException: login button",
+            }
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["provider"] == "deterministic-fallback"
+    assert payload["severity"] == "high"
+
+
+def test_exploratory_run_dry_run_builds_task(monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://app.test")
+    client = TestClient(create_app())
+
+    response = client.post(
+        "/exploratory/run",
+        json={
+            "case_id": "RAG-001",
+            "title": "Checkout smoke",
+            "natural_language_test": "User can complete checkout with one product.",
+            "acceptance_criteria": ["Checkout confirmation is visible"],
+            "dry_run": True,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "dry-run"
+    assert "User can complete checkout" in payload["final_result"]
